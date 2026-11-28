@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Step-by-Step Random Forest Classifier</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; }
+    .tree-box { border: 2px solid #10b981; background: #ecfdf5; border-radius: 10px; padding: 10px 14px; display: inline-block; }
+    .leaf-yes { background: #16a34a; color: white; padding: 4px 12px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; }
+    .leaf-no { background: #dc2626; color: white; padding: 4px 12px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- Header -->
+  <header class="bg-emerald-700 text-white py-6 shadow-md">
+    <div class="max-w-6xl mx-auto px-4">
+      <h1 class="text-2xl md:text-3xl font-bold">Simulasi Step-by-Step Random Forest Classifier</h1>
+      <p class="text-emerald-100 text-sm mt-1">Studi Kasus: Prediksi Persetujuan Pinjaman Kredit (Metode C4.5 / Gain Ratio & Bootstrap Aggregating)</p>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+
+    <!-- Step 1: Dataset Awal -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex flex-wrap justify-between items-center gap-4 mb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Langkah 1</span>
+          <h2 class="text-xl font-bold">Dataset Awal (n = 14)</h2>
+        </div>
+        <button onclick="runSimulation()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-lg shadow transition cursor-pointer">
+          🔄 Acak Ulang Bootstrap & Bangun Forest (3 Pohon)
+        </button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left border-collapse" id="originalTable">
+          <thead class="bg-slate-100 text-slate-700 border-b">
+            <tr>
+              <th class="p-2.5 border">No</th>
+              <th class="p-2.5 border">Penghasilan</th>
+              <th class="p-2.5 border">Status Rumah</th>
+              <th class="p-2.5 border">Riwayat Kredit</th>
+              <th class="p-2.5 border">Tanggungan</th>
+              <th class="p-2.5 border">Disetujui</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Step 2 & 3: Detail Perhitungan per Pohon -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Langkah 2 & 3</span>
+      <h2 class="text-xl font-bold mb-2">Bootstrap Sampling, Perhitungan Gain Ratio (m = 2) & Pohon Keputusan</h2>
+      <p class="text-sm text-slate-600 mb-4">Pilih tab pohon di bawah untuk melihat sampel bootstrap, tabel perhitungan Entropy/Gain/Gain Ratio pada Root Node, serta struktur pohonnya.</p>
+
+      <!-- Tabs -->
+      <div class="flex gap-2 border-b pb-3 mb-6">
+        <button onclick="selectTree(0)" id="tab0" class="px-4 py-2 rounded-lg font-semibold bg-emerald-600 text-white">Pohon Keputusan 1</button>
+        <button onclick="selectTree(1)" id="tab1" class="px-4 py-2 rounded-lg font-semibold bg-slate-100 text-slate-700">Pohon Keputusan 2</button>
+        <button onclick="selectTree(2)" id="tab2" class="px-4 py-2 rounded-lg font-semibold bg-slate-100 text-slate-700">Pohon Keputusan 3</button>
+      </div>
+
+      <div id="treeDetailContainer" class="space-y-6"></div>
+    </section>
+
+    <!-- Step 4: Uji Data Baru & Majority Voting -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Langkah 4</span>
+      <h2 class="text-xl font-bold mb-4">Klasifikasi Data Uji Baru (Majority Voting)</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Penghasilan</label>
+          <select id="inPenghasilan" onchange="predictNewData()" class="w-full border rounded-lg p-2.5 bg-slate-50">
+            <option value="Rendah" selected>Rendah</option>
+            <option value="Sedang">Sedang</option>
+            <option value="Tinggi">Tinggi</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Status Rumah</label>
+          <select id="inRumah" onchange="predictNewData()" class="w-full border rounded-lg p-2.5 bg-slate-50">
+            <option value="Milik Sendiri" selected>Milik Sendiri</option>
+            <option value="Kontrak">Kontrak</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Riwayat Kredit</label>
+          <select id="inKredit" onchange="predictNewData()" class="w-full border rounded-lg p-2.5 bg-slate-50">
+            <option value="Buruk" selected>Buruk</option>
+            <option value="Baik">Baik</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggungan</label>
+          <select id="inTanggungan" onchange="predictNewData()" class="w-full border rounded-lg p-2.5 bg-slate-50">
+            <option value="Sedikit" selected>Sedikit</option>
+            <option value="Banyak">Banyak</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="votingResult" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-center bg-slate-50 p-4 rounded-xl border"></div>
+    </section>
+
+  </main>
+
+  <script>
+    const dataset = [
+      { id: 1, Penghasilan: "Rendah", Rumah: "Kontrak", Kredit: "Buruk", Tanggungan: "Banyak", Label: "Tidak" },
+      { id: 2, Penghasilan: "Rendah", Rumah: "Kontrak", Kredit: "Baik", Tanggungan: "Banyak", Label: "Tidak" },
+      { id: 3, Penghasilan: "Sedang", Rumah: "Kontrak", Kredit: "Buruk", Tanggungan: "Banyak", Label: "Ya" },
+      { id: 4, Penghasilan: "Tinggi", Rumah: "Milik Sendiri", Kredit: "Buruk", Tanggungan: "Banyak", Label: "Ya" },
+      { id: 5, Penghasilan: "Tinggi", Rumah: "Milik Sendiri", Kredit: "Buruk", Tanggungan: "Sedikit", Label: "Ya" },
+      { id: 6, Penghasilan: "Tinggi", Rumah: "Milik Sendiri", Kredit: "Baik", Tanggungan: "Sedikit", Label: "Tidak" },
+      { id: 7, Penghasilan: "Sedang", Rumah: "Milik Sendiri", Kredit: "Baik", Tanggungan: "Sedikit", Label: "Ya" },
+      { id: 8, Penghasilan: "Rendah", Rumah: "Milik Sendiri", Kredit: "Buruk", Tanggungan: "Banyak", Label: "Tidak" },
+      { id: 9, Penghasilan: "Rendah", Rumah: "Milik Sendiri", Kredit: "Buruk", Tanggungan: "Sedikit", Label: "Ya" },
+      { id: 10, Penghasilan: "Tinggi", Rumah: "Milik Sendiri", Kredit: "Buruk", Tanggungan: "Sedikit", Label: "Ya" },
+      { id: 11, Penghasilan: "Rendah", Rumah: "Milik Sendiri", Kredit: "Baik", Tanggungan: "Sedikit", Label: "Ya" },
+      { id: 12, Penghasilan: "Sedang", Rumah: "Milik Sendiri", Kredit: "Baik", Tanggungan: "Banyak", Label: "Ya" },
+      { id: 13, Penghasilan: "Sedang", Rumah: "Kontrak", Kredit: "Buruk", Tanggungan: "Sedikit", Label: "Ya" },
+      { id: 14, Penghasilan: "Tinggi", Rumah: "Milik Sendiri", Kredit: "Baik", Tanggungan: "Banyak", Label: "Tidak" }
+    ];
+
+    const features = ["Penghasilan", "Rumah", "Kredit", "Tanggungan"];
+    const featureNames = { Penghasilan: "Penghasilan", Rumah: "Status Rumah", Kredit: "Riwayat Kredit", Tanggungan: "Tanggungan" };
+    let forest = [];
+    let activeTreeIdx = 0;
+
+    function log2(x) { return x === 0 ? 0 : Math.log2(x); }
+
+    function calcEntropy(rows) {
+      if (rows.length === 0) return 0;
+      const yes = rows.filter(r => r.Label === "Ya").length;
+      const no = rows.length - yes;
+      const pYes = yes / rows.length;
+      const pNo = no / rows.length;
+      return -(pYes * log2(pYes)) - (pNo * log2(pNo));
+    }
+
+    function evaluateFeature(rows, attr) {
+      const total = rows.length;
+      const baseEntropy = calcEntropy(rows);
+      const groups = {};
+      rows.forEach(r => {
+        if (!groups[r[attr]]) groups[r[attr]] = [];
+        groups[r[attr]].push(r);
+      });
+
+      let weightedEntropy = 0;
+      let splitInfo = 0;
+      const breakdown = [];
+
+      for (const [val, subset] of Object.entries(groups)) {
+        const subYes = subset.filter(r => r.Label === "Ya").length;
+        const subNo = subset.length - subYes;
+        const ent = calcEntropy(subset);
+        const ratio = subset.length / total;
+        const sInfo = -ratio * log2(ratio);
+
+        weightedEntropy += ratio * ent;
+        splitInfo += sInfo;
+        breakdown.push({ val, count: subset.length, no: subNo, yes: subYes, entropy: ent, splitPart: sInfo });
+      }
+
+      const gain = baseEntropy - weightedEntropy;
+      const gainRatio = splitInfo === 0 ? 0 : gain / splitInfo;
+      return { attr, baseEntropy, gain, splitInfo, gainRatio, breakdown };
+    }
+
+    function pickRandomFeatures(avail, m = 2) {
+      const copy = [...avail];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, Math.min(m, copy.length));
+    }
+
+    function majorityLabel(rows) {
+      const yes = rows.filter(r => r.Label === "Ya").length;
+      return yes >= rows.length - yes ? "Ya" : "Tidak";
+    }
+
+    function buildTree(rows, availFeatures, depth = 0) {
+      const yesCount = rows.filter(r => r.Label === "Ya").length;
+      const noCount = rows.length - yesCount;
+      if (yesCount === rows.length) return { type: "leaf", label: "Ya" };
+      if (noCount === rows.length) return { type: "leaf", label: "Tidak" };
+      if (availFeatures.length === 0 || depth >= 3) return { type: "leaf", label: majorityLabel(rows) };
+
+      const candidates = pickRandomFeatures(availFeatures, 2);
+      const evals = candidates.map(f => evaluateFeature(rows, f));
+      evals.sort((a, b) => b.gainRatio - a.gainRatio);
+      const best = evals[0];
+
+      const children = {};
+      const allValues = [...new Set(dataset.map(d => d[best.attr]))];
+      allValues.forEach(val => {
+        const subset = rows.filter(r => r[best.attr] === val);
+        if (subset.length === 0) {
+          children[val] = { type: "leaf", label: majorityLabel(rows) };
+        } else {
+          children[val] = buildTree(subset, availFeatures.filter(f => f !== best.attr), depth + 1);
+        }
+      });
+
+      return { type: "node", attr: best.attr, evals, children };
+    }
+
+    function predictTree(node, sample) {
+      if (node.type === "leaf") return node.label;
+      const val = sample[node.attr];
+      return predictTree(node.children[val], sample);
+    }
+
+    function renderTreeHTML(node) {
+      if (node.type === "leaf") {
+        const cls = node.label === "Ya" ? "leaf-yes" : "leaf-no";
+        return `<span class="${cls}">Keputusan: ${node.label}</span>`;
+      }
+      let html = `<div class="tree-box my-1"><div class="font-bold text-emerald-900 mb-2">Node: ${featureNames[node.attr]}</div><ul class="space-y-2 border-l-2 border-emerald-400 pl-4">`;
+      for (const [val, child] of Object.entries(node.children)) {
+        html += `<li><span class="text-xs font-semibold bg-white px-2 py-0.5 rounded border mr-2">${val}</span> &rarr; ${renderTreeHTML(child)}</li>`;
+      }
+      html += `</ul></div>`;
+      return html;
+    }
+
+    function runSimulation() {
+      // Render dataset awal
+      const tbody = document.querySelector("#originalTable tbody");
+      tbody.innerHTML = dataset.map(r => `
+        <tr class="border-b hover:bg-slate-50">
+          <td class="p-2 border">${r.id}</td>
+          <td class="p-2 border">${r.Penghasilan}</td>
+          <td class="p-2 border">${r.Rumah}</td>
+          <td class="p-2 border">${r.Kredit}</td>
+          <td class="p-2 border">${r.Tanggungan}</td>
+          <td class="p-2 border font-semibold ${r.Label === 'Ya' ? 'text-emerald-600' : 'text-red-600'}">${r.Label}</td>
+        </tr>
+      `).join("");
+
+      forest = [];
+      for (let t = 0; t < 3; t++) {
+        const sample = Array.from({ length: 14 }, () => dataset[Math.floor(Math.random() * dataset.length)]);
+        const tree = buildTree(sample, features);
+        forest.push({ sample, tree });
+      }
+      selectTree(activeTreeIdx);
+      predictNewData();
+    }
+
+    function selectTree(idx) {
+      activeTreeIdx = idx;
+      [0, 1, 2].forEach(i => {
+        const btn = document.getElementById(`tab${i}`);
+        btn.className = i === idx
+          ? "px-4 py-2 rounded-lg font-semibold bg-emerald-600 text-white"
+          : "px-4 py-2 rounded-lg font-semibold bg-slate-100 text-slate-700";
+      });
+
+      const { sample, tree } = forest[idx];
+      const rootEvals = tree.evals || [];
+      const totalYes = sample.filter(r => r.Label === "Ya").length;
+      const totalNo = sample.length - totalYes;
+      const totalEnt = calcEntropy(sample);
+
+      let calcRows = `
+        <tr class="bg-emerald-50 font-semibold border-b">
+          <td class="p-2 border">Total Sampel</td>
+          <td class="p-2 border">14</td>
+          <td class="p-2 border">${totalNo}</td>
+          <td class="p-2 border">${totalYes}</td>
+          <td class="p-2 border">${totalEnt.toFixed(6)}</td>
+          <td class="p-2 border">-</td>
+          <td class="p-2 border">-</td>
+          <td class="p-2 border">-</td>
+        </tr>
+      `;
+
+      rootEvals.forEach((ev, eIdx) => {
+        calcRows += `
+          <tr class="bg-slate-100 font-bold border-b">
+            <td class="p-2 border" colspan="5">${featureNames[ev.attr]} ${eIdx === 0 ? '⭐ (Terpilih sebagai Root)' : ''}</td>
+            <td class="p-2 border">${ev.gain.toFixed(6)}</td>
+            <td class="p-2 border">${ev.splitInfo.toFixed(6)}</td>
+            <td class="p-2 border text-emerald-700">${ev.gainRatio.toFixed(6)}</td>
+          </tr>
+        `;
+        ev.breakdown.forEach(b => {
+          calcRows += `
+            <tr class="border-b">
+              <td class="p-2 border pl-6">${b.val}</td>
+              <td class="p-2 border">${b.count}</td>
+              <td class="p-2 border">${b.no}</td>
+              <td class="p-2 border">${b.yes}</td>
+              <td class="p-2 border">${b.entropy.toFixed(6)}</td>
+              <td class="p-2 border"></td>
+              <td class="p-2 border">${b.splitPart.toFixed(6)}</td>
+              <td class="p-2 border"></td>
+            </tr>
+          `;
+        });
+      });
+
+      document.getElementById("treeDetailContainer").innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div>
+            <h3 class="font-bold text-slate-800 mb-2">Tabel Bootstrap Sampling (Pohon ${idx + 1})</h3>
+            <div class="overflow-x-auto max-h-80 border rounded-lg">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 sticky top-0">
+                  <tr>
+                    <th class="p-2 border">No Asli</th>
+                    <th class="p-2 border">Penghasilan</th>
+                    <th class="p-2 border">Rumah</th>
+                    <th class="p-2 border">Kredit</th>
+                    <th class="p-2 border">Tanggungan</th>
+                    <th class="p-2 border">Disetujui</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${sample.map(r => `
+                    <tr class="border-b">
+                      <td class="p-1.5 border">${r.id}</td>
+                      <td class="p-1.5 border">${r.Penghasilan}</td>
+                      <td class="p-1.5 border">${r.Rumah}</td>
+                      <td class="p-1.5 border">${r.Kredit}</td>
+                      <td class="p-1.5 border">${r.Tanggungan}</td>
+                      <td class="p-1.5 border font-semibold">${r.Label}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="font-bold text-slate-800 mb-2">Visualisasi Pohon Keputusan ${idx + 1}</h3>
+            <div class="p-4 bg-slate-50 border rounded-lg overflow-x-auto">
+              ${renderTreeHTML(tree)}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-slate-800 mb-2">Tabel Perhitungan Entropy, Gain, Split Info & Gain Ratio (Root Node)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-200">
+                <tr>
+                  <th class="p-2 border">Atribut / Nilai</th>
+                  <th class="p-2 border">Jumlah</th>
+                  <th class="p-2 border">Tidak</th>
+                  <th class="p-2 border">Ya</th>
+                  <th class="p-2 border">Entropy</th>
+                  <th class="p-2 border">Gain</th>
+                  <th class="p-2 border">Split Info</th>
+                  <th class="p-2 border">Gain Ratio</th>
+                </tr>
+              </thead>
+              <tbody>${calcRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function predictNewData() {
+      const sample = {
+        Penghasilan: document.getElementById("inPenghasilan").value,
+        Rumah: document.getElementById("inRumah").value,
+        Kredit: document.getElementById("inKredit").value,
+        Tanggungan: document.getElementById("inTanggungan").value
+      };
+
+      const votes = forest.map(f => predictTree(f.tree, sample));
+      const yesVotes = votes.filter(v => v === "Ya").length;
+      const finalDecision = yesVotes >= 2 ? "Ya (Disetujui)" : "Tidak (Ditolak)";
+
+      document.getElementById("votingResult").innerHTML = `
+        <div class="p-3 bg-white rounded-lg border text-center">
+          <div class="text-xs text-slate-500">Vote Pohon 1</div>
+          <div class="text-lg font-bold ${votes[0] === 'Ya' ? 'text-emerald-600' : 'text-red-600'}">${votes[0]}</div>
+        </div>
+        <div class="p-3 bg-white rounded-lg border text-center">
+          <div class="text-xs text-slate-500">Vote Pohon 2</div>
+          <div class="text-lg font-bold ${votes[1] === 'Ya' ? 'text-emerald-600' : 'text-red-600'}">${votes[1]}</div>
+        </div>
+        <div class="p-3 bg-white rounded-lg border text-center">
+          <div class="text-xs text-slate-500">Vote Pohon 3</div>
+          <div class="text-lg font-bold ${votes[2] === 'Ya' ? 'text-emerald-600' : 'text-red-600'}">${votes[2]}</div>
+        </div>
+        <div class="p-3 bg-emerald-700 text-white rounded-lg text-center">
+          <div class="text-xs text-emerald-100">Hasil Mayoritas (${yesVotes} Ya : ${3 - yesVotes} Tidak)</div>
+          <div class="text-lg font-bold">${finalDecision}</div>
+        </div>
+      `;
+    }
+
+    runSimulation();
+  </script>
+</body>
+</html>
